@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code Simulator</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0d1117;color:#e6edf3;overflow:hidden}
+button,input,select{font:inherit}button{background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:7px 10px;cursor:pointer}button:hover{background:#30363d}
+#app{height:100%;display:grid;grid-template-rows:42px 1fr 28px}.top{display:flex;align-items:center;gap:8px;padding:5px 9px;background:#161b22;border-bottom:1px solid #30363d}.brand{font-weight:700;margin-right:8px}.top select{background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px}
+.main{min-height:0;display:grid;grid-template-columns:220px 1fr 310px}.side,.right{background:#161b22;border-right:1px solid #30363d;min-width:0}.right{border-right:0;border-left:1px solid #30363d}
+.panel-title{padding:10px 12px;font-size:12px;text-transform:uppercase;color:#8b949e;letter-spacing:.08em}.file{padding:7px 12px;cursor:pointer}.file:hover,.file.active{background:#21262d}.tree{padding:0 6px}.editor-wrap{min-width:0;display:grid;grid-template-rows:36px 1fr 34px}.tabs{display:flex;align-items:end;background:#161b22;border-bottom:1px solid #30363d;overflow:auto}.tab{padding:9px 13px;border-right:1px solid #30363d;color:#8b949e;white-space:nowrap}.tab.active{background:#0d1117;color:#e6edf3;border-top:2px solid #58a6ff}.editor{position:relative;min-height:0}.editor textarea{position:absolute;inset:0;width:100%;height:100%;resize:none;border:0;outline:0;background:#0d1117;color:#e6edf3;padding:14px 18px;font:14px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}.status{display:flex;align-items:center;padding:0 10px;background:#161b22;color:#8b949e;font-size:12px}.console{height:100%;display:grid;grid-template-rows:38px 1fr 1fr}.console-head{display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #30363d}.output{padding:10px;overflow:auto;white-space:pre-wrap;font:13px/1.45 ui-monospace,monospace}.preview{border-top:1px solid #30363d;background:white;min-height:0}.preview iframe{width:100%;height:100%;border:0}.terminal{border-top:1px solid #30363d;display:flex;flex-direction:column;min-height:0}.termout{flex:1;overflow:auto;padding:10px;font:13px/1.5 ui-monospace,monospace}.termline{display:flex;border-top:1px solid #30363d}.termline span{padding:8px;color:#58a6ff}.termline input{flex:1;background:#0d1117;color:#e6edf3;border:0;outline:0;padding:8px;font:13px ui-monospace,monospace}
+@media(max-width:800px){#app{grid-template-rows:48px 1fr 28px}.main{grid-template-columns:1fr}.side,.right{display:none}.top{overflow:auto}.brand{font-size:14px}.editor-wrap{grid-template-rows:36px 1fr 34px}.top button{padding:6px 8px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="top">
+  <div class="brand">⚡ Code Simulator</div>
+  <button id="newBtn">New</button><button id="saveBtn">Save</button><button id="runBtn">▶ Run</button>
+  <select id="lang"><option>JavaScript</option><option>HTML</option><option>CSS</option><option>Python</option><option>C</option><option>C++</option><option>C#</option><option>Java</option><option>PHP</option><option>Bash</option><option>Assembly</option></select>
+  <button id="openBtn">Open</button><input id="fileInput" type="file" hidden multiple>
+</header>
+<main class="main">
+  <aside class="side"><div class="panel-title">Explorer</div><div class="tree" id="tree"></div></aside>
+  <section class="editor-wrap">
+    <div class="tabs"><div class="tab active" id="tab">main.js</div></div>
+    <div class="editor"><textarea id="code" spellcheck="false"></textarea></div>
+    <div class="status" id="status">JavaScript • UTF-8 • Ready</div>
+  </section>
+  <aside class="right">
+    <div class="console">
+      <div class="console-head"><span>OUTPUT</span><button id="clearBtn">Clear</button></div>
+      <pre class="output" id="output"></pre>
+      <div class="preview" id="preview"><iframe id="frame" sandbox="allow-scripts"></iframe></div>
+    </div>
+  </aside>
+</main>
+<footer class="status">Browser IDE • GitHub Pages compatible • Local files stay on this device</footer>
+</div>
+<script>
+const samples={
+JavaScript:`console.log("Hello from JavaScript!");`,
+HTML:`<!doctype html><html><body><h1>Hello!</h1><button onclick="alert('It works!')">Click me</button></body></html>`,
+CSS:`body { font-family: system-ui; padding: 2rem; } h1 { color: #58a6ff; }`,
+Python:`print("Hello from Python!")\\nfor i in range(3):\\n    print("count", i)`,
+C:`#include <stdio.h>\\nint main(){ printf("Hello from C!\\\\n"); return 0; }`,
+"C++":`#include <iostream>\\nint main(){ std::cout << "Hello from C++!\\\\n"; }`,
+"C#":`using System;\\nclass Program { static void Main(){ Console.WriteLine("Hello from C#!"); } }`,
+Java:`class Main { public static void main(String[] args){ System.out.println("Hello from Java!"); } }`,
+PHP:`<?php echo "Hello from PHP!"; ?>`,
+Bash:`echo "Hello from Bash!"`,
+Assembly:`; Assembly source placeholder\\n; Native assembly needs a WebAssembly/runtime backend.`
+};
+const ext={JavaScript:"js",HTML:"html",CSS:"css",Python:"py",C:"c","C++":"cpp","C#":"cs",Java:"java",PHP:"php",Bash:"sh",Assembly:"asm"};
+let files={"main.js":samples.JavaScript}, current="main.js";
+const $=id=>document.getElementById(id);
+function renderTree(){ $("tree").innerHTML=Object.keys(files).map(f=>`<div class="file ${f===current?'active':''}" data-f="${f}">📄 ${f}</div>`).join(""); document.querySelectorAll(".file").forEach(x=>x.onclick=()=>selectFile(x.dataset.f)); }
+function selectFile(f){files[current]=$("code").value;current=f;$("code").value=files[f];$("tab").textContent=f;renderTree();setStatus("Ready");}
+function setStatus(x){$("status").textContent=x}
+function setLang(l){let f="main."+ext[l];files[f]??=samples[l];selectFile(f);setStatus(l+" • UTF-8 • Ready");}
+$("lang").onchange=e=>setLang(e.target.value);
+$("code").oninput=()=>{files[current]=$("code").value;setStatus("Modified • local");};
+$("newBtn").onclick=()=>{let l=$("lang").value,f="untitled."+ext[l],n=1;while(files[f])f=`untitled${++n}.${ext[l]}`;files[f]=samples[l]||"";selectFile(f)};
+$("saveBtn").onclick=()=>{files[current]=$("code").value;const blob=new Blob([files[current]],{type:"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=current;a.click();URL.revokeObjectURL(a.href);setStatus("Saved "+current)};
+$("openBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{files[f.name]=r.result;selectFile(f.name)};r.readAsText(f)})};
+$("clearBtn").onclick=()=>$("output").textContent="";
+function print(x){$("output").textContent+=(x??"undefined")+"\\n";}
+async function run(){
+ files[current]=$("code").value;$("output").textContent="";
+ const l=$("lang").value,c=files[current];
+ setStatus("Running…");
+ if(l==="JavaScript"){try{const old=console.log;console.log=(...a)=>print(a.join(" "));let r=eval(c);if(r!==undefined)print(r);console.log=old}catch(e){print(e)}} 
+ else if(l==="HTML"||l==="CSS"){const html=l==="HTML"?c:`<style>${c}</style><body><h2>CSS Preview</h2><p>Edit CSS and run again.</p></body>`;$("frame").srcdoc=html;print("Preview updated.");}
+ else {print(l+" execution is not available natively in a static browser page.");print("This project is runtime-ready: connect a WebAssembly runtime or a secure execution backend for "+l+".");}
+ setStatus("Ready");
+}
+$("runBtn").onclick=run;
+$("code").addEventListener("keydown",e=>{if(e.key==="Tab"){e.preventDefault();const s=e.target.selectionStart;e.target.setRangeText("  ",s,e.target.selectionEnd,"end")}if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run()}});
+renderTree();selectFile("main.js");
+</script>
+</body>
+</html>
